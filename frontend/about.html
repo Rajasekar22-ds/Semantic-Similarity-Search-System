@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Project — Semantic Similarity Search System</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SS</div>
+        <div class="brand-text">
+          <h1>Semantic Search</h1>
+          <span>FastText &amp; Word2Vec AI</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+        <a href="/search.html" class="nav-link"><span class="nav-icon">🔍</span> Semantic Search</a>
+        <a href="/upload.html" class="nav-link"><span class="nav-icon">📄</span> Test Your Documents</a>
+        <a href="/compare.html" class="nav-link"><span class="nav-icon">⚖️</span> Compare Models</a>
+        <a href="/history.html" class="nav-link"><span class="nav-icon">🕒</span> Search History</a>
+        <a href="/about.html" class="nav-link active"><span class="nav-icon">ℹ️</span> About Project</a>
+      </nav>
+      <div class="sidebar-footer">
+        Active Embedding Model
+        <strong data-active-model-label>FastText (100d)</strong>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h2 class="page-title">About Semantic Similarity Search System</h2>
+            <p class="page-subtitle">Architecture, NLP pipeline, trained embedding models, and FastAPI REST endpoints.</p>
+          </div>
+        </div>
+        <a href="/docs" target="_blank" class="btn btn-primary btn-sm">Open Swagger API Docs ↗</a>
+      </header>
+
+      <div class="grid-2">
+        <section class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">System Architecture</h3>
+          <p style="font-size:14px;color:var(--text-secondary);margin-bottom:12px;">
+            The backend runs on <strong>Python FastAPI</strong>, loading the trained Gensim
+            <strong>FastText</strong> and <strong>Word2Vec</strong> models once at startup and aligning
+            50,000 precomputed document vectors in memory for sub-second cosine similarity ranking.
+          </p>
+          <ul style="padding-left:18px;font-size:13.5px;color:var(--text-secondary);display:grid;gap:6px;">
+            <li><strong>Dataset:</strong> 50,000 documents across 16 balanced domains (Technology, Education, Healthcare, Environment, Finance, Law, etc.).</li>
+            <li><strong>Document Pooling:</strong> Arithmetic mean of word vectors across document tokens (100-dimensional embeddings).</li>
+            <li><strong>Similarity Metric:</strong> Cosine Similarity computed via scikit-learn &amp; NumPy with zero-vector protection.</li>
+            <li><strong>Unseen File Testing:</strong> In-memory extraction for TXT, PDF, DOCX, and CSV without modifying the original dataset.</li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">Preprocessing &amp; Models</h3>
+          <p style="font-size:14px;color:var(--text-secondary);margin-bottom:12px;">
+            Each model uses its exact training-time tokenization pipeline so query vectors stay aligned with document vectors:
+          </p>
+          <ul style="padding-left:18px;font-size:13.5px;color:var(--text-secondary);display:grid;gap:6px;">
+            <li><strong>FastText (Skip-gram, 100d, min_n=3, max_n=6):</strong> Uses lowercase whitespace tokenization (<code>str.lower().split()</code>) and subword n-grams to handle typos and unseen words.</li>
+            <li><strong>Word2Vec (Skip-gram, 100d, window=5, min_count=2):</strong> Uses the 12-step NLTK pipeline (lowercase, HTML/URL/email/number/punctuation removal, <code>word_tokenize</code>, English stopword removal, length &gt; 1 filter, and <code>WordNetLemmatizer</code>).</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">REST API Endpoints</h3>
+          <a href="/redoc" target="_blank" class="btn btn-outline btn-sm">ReDoc ↗</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Endpoint</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="badge badge-success">GET</span></td><td><code>/api/health</code></td><td>Application health &amp; model loading status</td></tr>
+              <tr><td><span class="badge badge-success">GET</span></td><td><code>/api/models</code></td><td>Loaded model metadata, dimensions, and vocabulary size</td></tr>
+              <tr><td><span class="badge badge-success">GET</span></td><td><code>/api/documents</code></td><td>Total document count, categories, and sample records</td></tr>
+              <tr><td><span class="badge badge-primary">POST</span></td><td><code>/api/search</code></td><td>Semantic search across the 50,000-document dataset</td></tr>
+              <tr><td><span class="badge badge-primary">POST</span></td><td><code>/api/upload-search</code></td><td>Dynamic text extraction &amp; similarity ranking for uploaded files</td></tr>
+              <tr><td><span class="badge badge-primary">POST</span></td><td><code>/api/compare</code></td><td>Side-by-side FastText vs Word2Vec comparison (dataset or uploads)</td></tr>
+              <tr><td><span class="badge badge-success">GET</span></td><td><code>/api/history</code></td><td>Session search history log</td></tr>
+              <tr><td><span class="badge badge-danger">DELETE</span></td><td><code>/api/history</code></td><td>Clear session search history</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

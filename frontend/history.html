@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search History — Semantic Similarity Search System</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SS</div>
+        <div class="brand-text">
+          <h1>Semantic Search</h1>
+          <span>FastText &amp; Word2Vec AI</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+        <a href="/search.html" class="nav-link"><span class="nav-icon">🔍</span> Semantic Search</a>
+        <a href="/upload.html" class="nav-link"><span class="nav-icon">📄</span> Test Your Documents</a>
+        <a href="/compare.html" class="nav-link"><span class="nav-icon">⚖️</span> Compare Models</a>
+        <a href="/history.html" class="nav-link active"><span class="nav-icon">🕒</span> Search History</a>
+        <a href="/about.html" class="nav-link"><span class="nav-icon">ℹ️</span> About Project</a>
+      </nav>
+      <div class="sidebar-footer">
+        Active Embedding Model
+        <strong data-active-model-label>FastText (100d)</strong>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h2 class="page-title">Session Search History</h2>
+            <p class="page-subtitle">Review queries executed in the current session, repeat searches, or clear session history.</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-danger" id="clear-history-btn">Clear History</button>
+      </header>
+
+      <div id="history-error" class="alert alert-danger hidden"></div>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Recent Searches</h3>
+            <p class="page-subtitle" id="history-count">Loading session history...</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="refresh-history-btn">Refresh</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Search Query</th>
+                <th>Selected Model</th>
+                <th>Source</th>
+                <th>Date &amp; Time</th>
+                <th>Results</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    async function loadHistory() {
+      const errEl = document.getElementById("history-error");
+      errEl.classList.add("hidden");
+      try {
+        const data = await apiFetch("/api/history");
+        document.getElementById("history-count").textContent = `${data.total_searches} search(es) recorded in this session.`;
+        const tbody = document.getElementById("history-tbody");
+
+        if (!data.history.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px;">No searches performed yet in this session.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.history
+          .map((item) => {
+            const qEnc = encodeURIComponent(item.query);
+            let repeatUrl = `/search.html?q=${qEnc}&model=${encodeURIComponent(item.selected_model)}&top_k=${item.top_k}`;
+            if (item.source === "uploaded") {
+              repeatUrl = `/upload.html?q=${qEnc}&model=${encodeURIComponent(item.selected_model)}&top_k=${item.top_k}`;
+            } else if (item.source === "comparison") {
+              repeatUrl = `/compare.html?q=${qEnc}&top_k=${item.top_k}`;
+            }
+
+            return `
+              <tr>
+                <td><strong>${escapeHtml(item.query)}</strong></td>
+                <td><span class="badge badge-primary">${escapeHtml(item.selected_model.toUpperCase())}</span></td>
+                <td><span class="badge badge-purple">${escapeHtml(item.source)}</span></td>
+                <td>${escapeHtml(item.timestamp)}</td>
+                <td>${item.result_count} (Top ${item.top_k})</td>
+                <td><a href="${repeatUrl}" class="btn btn-secondary btn-sm">Repeat Search</a></td>
+              </tr>
+            `;
+          })
+          .join("");
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("clear-history-btn").addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/api/history", { method: "DELETE" });
+        showToast(res.message);
+        loadHistory();
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+      }
+    });
+
+    document.getElementById("refresh-history-btn").addEventListener("click", loadHistory);
+    document.addEventListener("DOMContentLoaded", loadHistory);
+  </script>
+</body>
+</html>

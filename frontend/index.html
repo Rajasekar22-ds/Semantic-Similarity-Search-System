@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Semantic Similarity Search System</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SS</div>
+        <div class="brand-text">
+          <h1>Semantic Search</h1>
+          <span>FastText &amp; Word2Vec AI</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/index.html" class="nav-link active"><span class="nav-icon">📊</span> Dashboard</a>
+        <a href="/search.html" class="nav-link"><span class="nav-icon">🔍</span> Semantic Search</a>
+        <a href="/upload.html" class="nav-link"><span class="nav-icon">📄</span> Test Your Documents</a>
+        <a href="/compare.html" class="nav-link"><span class="nav-icon">⚖️</span> Compare Models</a>
+        <a href="/history.html" class="nav-link"><span class="nav-icon">🕒</span> Search History</a>
+        <a href="/about.html" class="nav-link"><span class="nav-icon">ℹ️</span> About Project</a>
+      </nav>
+      <div class="sidebar-footer">
+        Active Embedding Model
+        <strong data-active-model-label>FastText (100d)</strong>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h2 class="page-title">Semantic Similarity Search System</h2>
+            <p class="page-subtitle">Explore 50,000 indexed documents or test unseen files with trained NLP embeddings.</p>
+          </div>
+        </div>
+        <div class="active-model-pill">
+          <span class="dot" id="health-dot"></span>
+          <span>Selected: <strong data-active-model-label>FastText (100d)</strong></span>
+        </div>
+      </header>
+
+      <section class="hero-banner">
+        <div>
+          <h2>AI-Powered Semantic Document Retrieval</h2>
+          <p>
+            Compare meaning-based similarity across 50,000 multi-domain documents and newly uploaded
+            TXT, PDF, DOCX, or CSV files using Cosine Similarity on trained FastText and Word2Vec embeddings.
+          </p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="/search.html" class="btn btn-outline" style="background:#fff;color:#1d4ed8;">Start Searching →</a>
+          <a href="/upload.html" class="btn btn-secondary">Test Unseen Docs</a>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Documents</div>
+          <div class="stat-value" id="stat-total-docs">—</div>
+          <div class="stat-meta">Indexed corpus records</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Embedding Models</div>
+          <div class="stat-value" id="stat-models-count">—</div>
+          <div class="stat-meta" id="stat-models-status">Checking status...</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Session Searches</div>
+          <div class="stat-value" id="stat-session-searches">0</div>
+          <div class="stat-meta">Queries run this session</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Model</div>
+          <div class="stat-value" id="stat-active-model" style="font-size:22px;">FastText</div>
+          <div class="stat-meta">Used for subsequent searches</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Model Selection &amp; Diagnostics</h3>
+            <p class="page-subtitle">Choose which trained embedding model drives your search queries.</p>
+          </div>
+          <span class="badge badge-primary" id="health-badge">Checking API...</span>
+        </div>
+        <div id="model-error-banner" class="alert alert-danger hidden"></div>
+        <div class="grid-2" id="models-grid">
+          <div class="model-card"><p>Loading model diagnostics...</p></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">Quick Navigation</h3>
+        </div>
+        <div class="grid-4">
+          <a href="/search.html" class="stat-card" style="display:block;">
+            <div class="stat-label">Module 3</div>
+            <div style="font-weight:700;font-size:16px;margin:6px 0;">Semantic Search</div>
+            <div class="stat-meta">Search the 50,000-document corpus with Top-K ranking and CSV export.</div>
+          </a>
+          <a href="/upload.html" class="stat-card" style="display:block;">
+            <div class="stat-label">Module 4</div>
+            <div style="font-weight:700;font-size:16px;margin:6px 0;">Test Your Documents</div>
+            <div class="stat-meta">Upload unseen TXT, PDF, DOCX, or CSV files for dynamic embedding search.</div>
+          </a>
+          <a href="/compare.html" class="stat-card" style="display:block;">
+            <div class="stat-label">Module 5</div>
+            <div style="font-weight:700;font-size:16px;margin:6px 0;">Compare Models</div>
+            <div class="stat-meta">Run FastText and Word2Vec side by side with score &amp; rank charts.</div>
+          </a>
+          <a href="/about.html" class="stat-card" style="display:block;">
+            <div class="stat-label">Documentation</div>
+            <div style="font-weight:700;font-size:16px;margin:6px 0;">About Project</div>
+            <div class="stat-meta">Inspect preprocessing pipeline, vector dimensions, and API endpoints.</div>
+          </a>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">Dataset Category Distribution</h3>
+          <span class="stat-meta" id="dataset-cols-info"></span>
+        </div>
+        <div class="cat-chip-list" id="category-chips">Loading categories...</div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    async function loadDashboard() {
+      try {
+        const [health, modelsData, docsData] = await Promise.all([
+          apiFetch("/api/health"),
+          apiFetch("/api/models"),
+          apiFetch("/api/documents"),
+        ]);
+
+        document.getElementById("stat-total-docs").textContent = Number(docsData.total_documents).toLocaleString();
+        document.getElementById("stat-session-searches").textContent = health.session_searches;
+
+        const loadedCount = modelsData.models.filter((m) => m.status === "Loaded").length;
+        document.getElementById("stat-models-count").textContent = `${loadedCount} / ${modelsData.models.length}`;
+        document.getElementById("stat-models-status").textContent =
+          loadedCount === modelsData.models.length ? "All models ready" : "Some models failed to load";
+
+        const dot = document.getElementById("health-dot");
+        const healthBadge = document.getElementById("health-badge");
+        if (health.status === "healthy") {
+          dot.classList.remove("offline");
+          healthBadge.className = "badge badge-success";
+          healthBadge.textContent = "System Healthy";
+        } else {
+          dot.classList.add("offline");
+          healthBadge.className = "badge badge-warning";
+          healthBadge.textContent = "Degraded Mode";
+        }
+
+        const selected = AppState.getSelectedModel();
+        document.getElementById("stat-active-model").textContent = selected === "word2vec" ? "Word2Vec" : "FastText";
+
+        const grid = document.getElementById("models-grid");
+        grid.innerHTML = modelsData.models
+          .map((m) => {
+            const isSelected = m.id === selected;
+            const isLoaded = m.status === "Loaded";
+            return `
+              <div class="model-card ${isSelected ? "selected" : ""}">
+                <div class="model-card-head">
+                  <div>
+                    <h4 style="font-size:18px;font-weight:700;">${escapeHtml(m.name)}</h4>
+                    <span class="badge ${isLoaded ? "badge-success" : "badge-danger"}" style="margin-top:6px;">
+                      ${escapeHtml(m.status)}
+                    </span>
+                  </div>
+                  ${isSelected ? '<span class="badge badge-primary">Active Model</span>' : ""}
+                </div>
+                <p style="font-size:13.5px;color:var(--text-secondary);">${escapeHtml(m.description)}</p>
+                <div class="model-specs">
+                  <div><span>Dimension</span><strong>${m.embedding_dimension ?? "N/A"}</strong></div>
+                  <div><span>Vocabulary</span><strong>${m.vocabulary_size != null ? Number(m.vocabulary_size).toLocaleString() + " tokens" : "N/A"}</strong></div>
+                </div>
+                <div style="font-size:12px;color:var(--text-muted);">
+                  <strong>Preprocessing:</strong> ${escapeHtml(m.preprocessing_summary)}
+                </div>
+                ${m.error ? `<div class="alert alert-danger" style="margin:0;">Error: ${escapeHtml(m.error)}</div>` : ""}
+                <div style="margin-top:auto;padding-top:6px;">
+                  <button
+                    class="btn ${isSelected ? "btn-secondary" : "btn-primary"}"
+                    style="width:100%;"
+                    ${!isLoaded ? "disabled" : ""}
+                    onclick="selectModel('${m.id}')"
+                  >
+                    ${isSelected ? "Currently Selected" : `Select ${escapeHtml(m.name)}`}
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        document.getElementById("dataset-cols-info").textContent = `Columns: ${docsData.columns.join(", ")}`;
+        const chipsEl = document.getElementById("category-chips");
+        chipsEl.innerHTML = Object.entries(docsData.categories)
+          .map(([cat, count]) => `<span class="cat-chip"><strong>${escapeHtml(cat)}</strong>: ${Number(count).toLocaleString()}</span>`)
+          .join("");
+      } catch (err) {
+        const banner = document.getElementById("model-error-banner");
+        banner.textContent = `Failed to load dashboard data: ${err.message}`;
+        banner.classList.remove("hidden");
+      }
+    }
+
+    function selectModel(modelId) {
+      AppState.setSelectedModel(modelId);
+      showToast(`Selected ${modelId === "word2vec" ? "Word2Vec" : "FastText"} for subsequent searches.`);
+      loadDashboard();
+    }
+
+    document.addEventListener("DOMContentLoaded", loadDashboard);
+  </script>
+</body>
+</html>

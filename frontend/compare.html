@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compare Models — Semantic Similarity Search System</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SS</div>
+        <div class="brand-text">
+          <h1>Semantic Search</h1>
+          <span>FastText &amp; Word2Vec AI</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+        <a href="/search.html" class="nav-link"><span class="nav-icon">🔍</span> Semantic Search</a>
+        <a href="/upload.html" class="nav-link"><span class="nav-icon">📄</span> Test Your Documents</a>
+        <a href="/compare.html" class="nav-link active"><span class="nav-icon">⚖️</span> Compare Models</a>
+        <a href="/history.html" class="nav-link"><span class="nav-icon">🕒</span> Search History</a>
+        <a href="/about.html" class="nav-link"><span class="nav-icon">ℹ️</span> About Project</a>
+      </nav>
+      <div class="sidebar-footer">
+        Active Embedding Model
+        <strong data-active-model-label>FastText (100d)</strong>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h2 class="page-title">Compare Models: FastText vs Word2Vec</h2>
+            <p class="page-subtitle">Run the same query across both models side by side on the dataset or newly uploaded documents.</p>
+          </div>
+        </div>
+        <div class="active-model-pill">
+          <span class="dot"></span>
+          <span>Side-by-Side Evaluation</span>
+        </div>
+      </header>
+
+      <div class="alert alert-info">
+        Note: Similarity scores from FastText and Word2Vec come from independent vector spaces and are not directly equivalent on an absolute scale. Compare relative document rankings alongside each model's scores.
+      </div>
+
+      <section class="card">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tab-dataset">Existing Dataset (50,000 Docs)</button>
+          <button type="button" class="tab-btn" id="tab-uploaded">Upload New Documents</button>
+        </div>
+
+        <div id="compare-upload-panel" class="hidden" style="margin-bottom:16px;">
+          <div id="cmp-dropzone" class="dropzone" style="padding:22px;">
+            <div style="font-weight:700;">Drop TXT, PDF, DOCX, or CSV files here</div>
+            <p style="font-size:13px;color:var(--text-muted);margin:4px 0 10px;">Files are evaluated in memory by both models</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="cmp-browse-btn">Browse Files</button>
+            <input id="cmp-file-input" type="file" multiple accept=".txt,.pdf,.docx,.csv" class="hidden" />
+          </div>
+          <div id="cmp-file-list" class="file-list"></div>
+        </div>
+
+        <form id="compare-form" class="form-grid" style="grid-template-columns:1fr auto auto;">
+          <div class="field">
+            <label for="compare-query">Plain English Query</label>
+            <input
+              id="compare-query"
+              class="input input-lg"
+              type="text"
+              placeholder="e.g. cloud computing security and data privacy"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="compare-topk">Top-K</label>
+            <select id="compare-topk" class="select">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="20">Top 20</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary" id="compare-btn" style="height:46px;">
+            Compare Both Models
+          </button>
+        </form>
+      </section>
+
+      <div id="compare-loader" class="loader-wrap hidden">
+        <div class="spinner"></div>
+        <span>Running FastText and Word2Vec similarity rankings side by side...</span>
+      </div>
+      <div id="compare-error" class="alert alert-danger hidden"></div>
+      <div id="compare-warnings" class="alert alert-warning hidden"></div>
+
+      <section id="compare-results" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Similarity Score Comparison Chart</h3>
+              <p class="page-subtitle" id="compare-meta"></p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="compare-csv-btn">Download CSV</button>
+          </div>
+          <div class="chart-box">
+            <canvas id="comparison-chart" width="960" height="320" style="max-width:100%;"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Side-by-Side Document Rankings</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Document</th>
+                  <th>FastText Score</th>
+                  <th>FastText Rank</th>
+                  <th>Word2Vec Score</th>
+                  <th>Word2Vec Rank</th>
+                  <th>Higher Ranked By</th>
+                  <th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody id="compare-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let compareSource = "dataset";
+    let compareFiles = [];
+    let latestComparison = [];
+
+    function switchSource(src) {
+      compareSource = src;
+      document.getElementById("tab-dataset").classList.toggle("active", src === "dataset");
+      document.getElementById("tab-uploaded").classList.toggle("active", src === "uploaded");
+      document.getElementById("compare-upload-panel").classList.toggle("hidden", src !== "uploaded");
+    }
+
+    document.getElementById("tab-dataset").addEventListener("click", () => switchSource("dataset"));
+    document.getElementById("tab-uploaded").addEventListener("click", () => switchSource("uploaded"));
+
+    const cmpDropzone = document.getElementById("cmp-dropzone");
+    const cmpFileInput = document.getElementById("cmp-file-input");
+
+    function renderCmpFiles() {
+      const el = document.getElementById("cmp-file-list");
+      el.innerHTML = compareFiles
+        .map(
+          (f, i) => `
+          <div class="file-item">
+            <span><strong>${escapeHtml(f.name)}</strong> (${formatFileSize(f.size)})</span>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeCmpFile(${i})">Remove</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function removeCmpFile(idx) {
+      compareFiles.splice(idx, 1);
+      renderCmpFiles();
+    }
+
+    function addCmpFiles(list) {
+      for (const f of list) {
+        if (!compareFiles.some((x) => x.name === f.name && x.size === f.size)) {
+          compareFiles.push(f);
+        }
+      }
+      renderCmpFiles();
+    }
+
+    document.getElementById("cmp-browse-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      cmpFileInput.click();
+    });
+    cmpDropzone.addEventListener("click", () => cmpFileInput.click());
+    cmpFileInput.addEventListener("change", (e) => {
+      addCmpFiles(e.target.files);
+      cmpFileInput.value = "";
+    });
+    cmpDropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      cmpDropzone.classList.add("dragover");
+    });
+    cmpDropzone.addEventListener("dragleave", () => cmpDropzone.classList.remove("dragover"));
+    cmpDropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      cmpDropzone.classList.remove("dragover");
+      addCmpFiles(e.dataTransfer.files);
+    });
+
+    function drawComparisonChart(items) {
+      const canvas = document.getElementById("comparison-chart");
+      const ctx = canvas.getContext("2d");
+      const subset = items.slice(0, 10);
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      if (!subset.length) return;
+
+      const pad = { top: 34, right: 24, bottom: 72, left: 56 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      // Grid lines
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "12px Inter, sans-serif";
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 5; g++) {
+        const val = g * 0.2;
+        const y = pad.top + plotH - val * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(val.toFixed(1), 16, y + 4);
+      }
+
+      // Legend
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(pad.left, 8, 14, 14);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText("FastText Cosine Similarity", pad.left + 20, 19);
+
+      ctx.fillStyle = "#7c3aed";
+      ctx.fillRect(pad.left + 210, 8, 14, 14);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText("Word2Vec Cosine Similarity", pad.left + 230, 19);
+
+      const groupW = plotW / subset.length;
+      const barW = Math.min(28, groupW * 0.32);
+
+      subset.forEach((item, idx) => {
+        const xCenter = pad.left + idx * groupW + groupW / 2;
+        const ftVal = Math.max(0, Math.min(1, item.fasttext_score));
+        const w2vVal = Math.max(0, Math.min(1, item.word2vec_score));
+
+        const ftH = ftVal * plotH;
+        const w2vH = w2vVal * plotH;
+
+        ctx.fillStyle = "#2563eb";
+        ctx.fillRect(xCenter - barW - 3, pad.top + plotH - ftH, barW, ftH);
+
+        ctx.fillStyle = "#7c3aed";
+        ctx.fillRect(xCenter + 3, pad.top + plotH - w2vH, barW, w2vH);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "11px Inter, sans-serif";
+        const label = (item.document_id.startsWith("UPLOAD-") ? item.document_name : item.document_id).slice(0, 12);
+        ctx.save();
+        ctx.translate(xCenter, pad.top + plotH + 14);
+        ctx.rotate(-0.3);
+        ctx.textAlign = "right";
+        ctx.fillText(label, 12, 6);
+        ctx.restore();
+      });
+    }
+
+    async function runComparison() {
+      const query = document.getElementById("compare-query").value.trim();
+      const topK = document.getElementById("compare-topk").value;
+      const errEl = document.getElementById("compare-error");
+      const warnEl = document.getElementById("compare-warnings");
+      const loaderEl = document.getElementById("compare-loader");
+      const resultsEl = document.getElementById("compare-results");
+      const btnEl = document.getElementById("compare-btn");
+
+      errEl.classList.add("hidden");
+      warnEl.classList.add("hidden");
+
+      if (!query) {
+        errEl.textContent = "Please enter a query to compare models.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      if (compareSource === "uploaded" && !compareFiles.length) {
+        errEl.textContent = "Please upload at least one document or switch to Existing Dataset.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      loaderEl.classList.remove("hidden");
+      btnEl.disabled = true;
+
+      try {
+        let data;
+        if (compareSource === "uploaded") {
+          const fd = new FormData();
+          fd.append("query", query);
+          fd.append("top_k", topK);
+          compareFiles.forEach((f) => fd.append("files", f));
+          data = await apiFetch("/api/compare", { method: "POST", body: fd });
+        } else {
+          data = await apiFetch("/api/compare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query, top_k: parseInt(topK, 10) }),
+          });
+        }
+
+        latestComparison = data.comparison || [];
+        if (data.warnings && data.warnings.length > 0) {
+          warnEl.textContent = data.warnings.join(" | ");
+          warnEl.classList.remove("hidden");
+        }
+
+        document.getElementById("compare-meta").textContent =
+          `Compared ${Number(data.total_documents_compared).toLocaleString()} ${data.source === "uploaded" ? "uploaded document(s)" : "dataset documents"} for query "${data.query}"`;
+
+        drawComparisonChart(latestComparison);
+
+        const tbody = document.getElementById("compare-tbody");
+        tbody.innerHTML = latestComparison
+          .map((row, idx) => {
+            let winnerBadge = '<span class="badge badge-warning">Tie</span>';
+            if (row.higher_ranked_by === "fasttext") {
+              winnerBadge = '<span class="badge badge-primary">FastText Higher</span>';
+            } else if (row.higher_ranked_by === "word2vec") {
+              winnerBadge = '<span class="badge badge-purple">Word2Vec Higher</span>';
+            }
+            return `
+              <tr>
+                <td style="max-width:340px;">
+                  <strong>${escapeHtml(row.document_name)}</strong>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(row.category)}</div>
+                </td>
+                <td><strong>${Number(row.fasttext_score).toFixed(4)}</strong> <span style="color:var(--text-muted);font-size:12px;">(${row.fasttext_percentage.toFixed(1)}%)</span></td>
+                <td><span class="rank-pill ${row.fasttext_rank === 1 ? "rank-1" : ""}">#${row.fasttext_rank}</span></td>
+                <td><strong>${Number(row.word2vec_score).toFixed(4)}</strong> <span style="color:var(--text-muted);font-size:12px;">(${row.word2vec_percentage.toFixed(1)}%)</span></td>
+                <td><span class="rank-pill ${row.word2vec_rank === 1 ? "rank-1" : ""}">#${row.word2vec_rank}</span></td>
+                <td>${winnerBadge}</td>
+                <td><button type="button" class="btn btn-outline btn-sm" onclick="viewComparedDoc(${idx})">View</button></td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        resultsEl.classList.remove("hidden");
+      } catch (err) {
+        resultsEl.classList.add("hidden");
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      } finally {
+        loaderEl.classList.add("hidden");
+        btnEl.disabled = false;
+      }
+    }
+
+    function viewComparedDoc(idx) {
+      const item = latestComparison[idx];
+      if (!item) return;
+      openDocumentModal(item.document_name, item.document_text);
+    }
+
+    document.getElementById("compare-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      runComparison();
+    });
+
+    document.getElementById("compare-csv-btn").addEventListener("click", () => {
+      if (!latestComparison.length) return;
+      downloadCsv(
+        "model_comparison_results.csv",
+        ["Document", "Category", "FastText Score", "FastText Rank", "Word2Vec Score", "Word2Vec Rank", "Higher Ranked By"],
+        latestComparison.map((r) => [
+          r.document_name,
+          r.category,
+          r.fasttext_score,
+          r.fasttext_rank,
+          r.word2vec_score,
+          r.word2vec_rank,
+          r.higher_ranked_by,
+        ])
+      );
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      const k = params.get("top_k");
+      if (k && ["5", "10", "20"].includes(k)) {
+        document.getElementById("compare-topk").value = k;
+      }
+      if (q) {
+        document.getElementById("compare-query").value = q;
+        runComparison();
+      }
+    });
+  </script>
+</body>
+</html>

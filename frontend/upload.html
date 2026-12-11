@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test Your Own Documents — Semantic Similarity Search System</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SS</div>
+        <div class="brand-text">
+          <h1>Semantic Search</h1>
+          <span>FastText &amp; Word2Vec AI</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+        <a href="/search.html" class="nav-link"><span class="nav-icon">🔍</span> Semantic Search</a>
+        <a href="/upload.html" class="nav-link active"><span class="nav-icon">📄</span> Test Your Documents</a>
+        <a href="/compare.html" class="nav-link"><span class="nav-icon">⚖️</span> Compare Models</a>
+        <a href="/history.html" class="nav-link"><span class="nav-icon">🕒</span> Search History</a>
+        <a href="/about.html" class="nav-link"><span class="nav-icon">ℹ️</span> About Project</a>
+      </nav>
+      <div class="sidebar-footer">
+        Active Embedding Model
+        <strong data-active-model-label>FastText (100d)</strong>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h2 class="page-title">Test Your Own Documents</h2>
+            <p class="page-subtitle">Upload unseen TXT, PDF, DOCX, or CSV files and compute embeddings dynamically without altering the training dataset.</p>
+          </div>
+        </div>
+        <div class="active-model-pill">
+          <span class="dot"></span>
+          <span>Active: <strong data-active-model-label>FastText (100d)</strong></span>
+        </div>
+      </header>
+
+      <div id="repeat-note" class="alert alert-info hidden">
+        Query pre-filled from Search History. Uploaded documents are not stored permanently — please select your files below to analyze again.
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">1. Upload Unseen Documents</h3>
+          <span class="badge badge-primary">Supports TXT, PDF, DOCX, CSV (Max 10 MB/file)</span>
+        </div>
+
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <div style="font-size:32px;margin-bottom:8px;">📁</div>
+          <div style="font-weight:700;font-size:15px;">Drag &amp; drop documents here</div>
+          <p style="font-size:13px;color:var(--text-muted);margin:6px 0 14px;">
+            Upload one or multiple files at once for dynamic similarity ranking
+          </p>
+          <button type="button" class="btn btn-secondary" id="browse-btn">Browse Files</button>
+          <input id="file-input" type="file" multiple accept=".txt,.pdf,.docx,.csv" class="hidden" />
+        </div>
+
+        <div id="file-list" class="file-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h3 class="card-title">2. Enter Query &amp; Analyze</h3>
+        </div>
+        <form id="upload-form" class="form-grid">
+          <div class="field">
+            <label for="upload-query">Plain English Query</label>
+            <input
+              id="upload-query"
+              class="input input-lg"
+              type="text"
+              placeholder="e.g. renewable energy policy and carbon reduction"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="upload-model">Embedding Model</label>
+            <select id="upload-model" class="select" data-model-select>
+              <option value="fasttext">FastText (100d)</option>
+              <option value="word2vec">Word2Vec (100d)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="upload-topk">Max Results</label>
+            <select id="upload-topk" class="select">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="20">Top 20</option>
+              <option value="50">Top 50</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary" id="analyze-btn" style="height:46px;">
+            Analyze Documents
+          </button>
+        </form>
+      </section>
+
+      <div id="upload-loader" class="loader-wrap hidden">
+        <div class="spinner"></div>
+        <span>Extracting text, preprocessing, and computing dynamic embeddings...</span>
+      </div>
+
+      <div id="upload-error" class="alert alert-danger hidden"></div>
+      <div id="upload-warnings" class="alert alert-warning hidden"></div>
+
+      <section id="upload-results-section" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Ranked Uploaded Documents</h3>
+            <p class="page-subtitle" id="upload-results-meta"></p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="upload-csv-btn">Download CSV</button>
+        </div>
+        <div id="upload-result-cards" class="result-cards"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let stagedFiles = [];
+    let uploadResults = [];
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+
+    function renderFileList() {
+      const listEl = document.getElementById("file-list");
+      if (!stagedFiles.length) {
+        listEl.innerHTML = "";
+        return;
+      }
+      listEl.innerHTML = stagedFiles
+        .map(
+          (f, idx) => `
+          <div class="file-item">
+            <div>
+              <strong>${escapeHtml(f.name)}</strong>
+              <span class="stat-meta" style="margin-left:8px;">(${formatFileSize(f.size)})</span>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeFile(${idx})">Remove</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function addFiles(fileList) {
+      for (const f of fileList) {
+        const exists = stagedFiles.some((sf) => sf.name === f.name && sf.size === f.size);
+        if (!exists) stagedFiles.push(f);
+      }
+      renderFileList();
+    }
+
+    function removeFile(idx) {
+      stagedFiles.splice(idx, 1);
+      renderFileList();
+    }
+
+    document.getElementById("browse-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      addFiles(e.target.files);
+      fileInput.value = "";
+    });
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      addFiles(e.dataTransfer.files);
+    });
+
+    document.getElementById("upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const query = document.getElementById("upload-query").value.trim();
+      const modelName = document.getElementById("upload-model").value;
+      const topK = document.getElementById("upload-topk").value;
+
+      const errEl = document.getElementById("upload-error");
+      const warnEl = document.getElementById("upload-warnings");
+      const loaderEl = document.getElementById("upload-loader");
+      const sectionEl = document.getElementById("upload-results-section");
+      const btnEl = document.getElementById("analyze-btn");
+
+      errEl.classList.add("hidden");
+      warnEl.classList.add("hidden");
+
+      if (!stagedFiles.length) {
+        errEl.textContent = "Please add at least one TXT, PDF, DOCX, or CSV document.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      if (!query) {
+        errEl.textContent = "Please enter a query.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      AppState.setSelectedModel(modelName);
+      const formData = new FormData();
+      formData.append("query", query);
+      formData.append("model_name", modelName);
+      formData.append("top_k", topK);
+      stagedFiles.forEach((f) => formData.append("files", f));
+
+      loaderEl.classList.remove("hidden");
+      btnEl.disabled = true;
+
+      try {
+        const data = await apiFetch("/api/upload-search", {
+          method: "POST",
+          body: formData,
+        });
+
+        uploadResults = data.results || [];
+        if (data.warnings && data.warnings.length > 0) {
+          warnEl.textContent = data.warnings.join(" | ");
+          warnEl.classList.remove("hidden");
+        }
+
+        document.getElementById("upload-results-meta").textContent =
+          `Analyzed ${data.total_uploaded} unseen document(s) using ${data.selected_model.toUpperCase()} • Processed query: "${data.processed_query || "(empty)"}"`;
+
+        const container = document.getElementById("upload-result-cards");
+        container.innerHTML = uploadResults
+          .map((r, idx) => {
+            const pct = Math.max(0, Math.min(100, r.similarity_percentage));
+            const modelBadge =
+              r.selected_model === "fasttext"
+                ? '<span class="badge badge-primary">FastText</span>'
+                : '<span class="badge badge-purple">Word2Vec</span>';
+            return `
+              <div class="result-card ${r.rank === 1 ? "top-rank" : ""}">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="rank-pill ${r.rank === 1 ? "rank-1" : ""}">#${r.rank}</span>
+                    <div>
+                      <strong style="font-size:16px;">${escapeHtml(r.document_name)}</strong>
+                      <div style="font-size:12px;color:var(--text-muted);">${r.token_count} tokens processed</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                    ${modelBadge}
+                    <div style="text-align:right;">
+                      <div style="font-weight:700;font-size:15px;">${Number(r.similarity_score).toFixed(4)} (${pct.toFixed(2)}%)</div>
+                      <div class="score-bar-track" style="width:150px;"><div class="score-bar-fill" style="width:${pct}%"></div></div>
+                    </div>
+                  </div>
+                </div>
+                <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:10px;">${escapeHtml(r.preview_text)}</p>
+                ${r.warning ? `<div class="alert alert-warning" style="margin:8px 0;">${escapeHtml(r.warning)}</div>` : ""}
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="viewUploadedDoc(${idx})">View Extracted Text</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="copyUploadedDoc(${idx})">Copy Text</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        sectionEl.classList.remove("hidden");
+      } catch (err) {
+        sectionEl.classList.add("hidden");
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      } finally {
+        loaderEl.classList.add("hidden");
+        btnEl.disabled = false;
+      }
+    });
+
+    function viewUploadedDoc(idx) {
+      const r = uploadResults[idx];
+      if (!r) return;
+      openDocumentModal(r.document_name, r.extracted_text || "(No text extracted)");
+    }
+
+    function copyUploadedDoc(idx) {
+      const r = uploadResults[idx];
+      if (!r) return;
+      copyText(r.extracted_text || "");
+    }
+
+    document.getElementById("upload-csv-btn").addEventListener("click", () => {
+      if (!uploadResults.length) return;
+      downloadCsv(
+        "unseen_documents_similarity.csv",
+        ["Rank", "Document Name", "Extracted Preview", "Similarity Score", "Similarity %", "Selected Model", "Warning"],
+        uploadResults.map((r) => [
+          r.rank,
+          r.document_name,
+          r.preview_text,
+          r.similarity_score,
+          r.similarity_percentage,
+          r.selected_model,
+          r.warning || "",
+        ])
+      );
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      const m = params.get("model");
+      const k = params.get("top_k");
+      if (m && (m === "fasttext" || m === "word2vec")) {
+        AppState.setSelectedModel(m);
+        document.getElementById("upload-model").value = m;
+      }
+      if (k && ["5", "10", "20", "50"].includes(k)) {
+        document.getElementById("upload-topk").value = k;
+      }
+      if (q) {
+        document.getElementById("upload-query").value = q;
+        document.getElementById("repeat-note").classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>

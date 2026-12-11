@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semantic Search — Semantic Similarity Search System</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">SS</div>
+        <div class="brand-text">
+          <h1>Semantic Search</h1>
+          <span>FastText &amp; Word2Vec AI</span>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/index.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a>
+        <a href="/search.html" class="nav-link active"><span class="nav-icon">🔍</span> Semantic Search</a>
+        <a href="/upload.html" class="nav-link"><span class="nav-icon">📄</span> Test Your Documents</a>
+        <a href="/compare.html" class="nav-link"><span class="nav-icon">⚖️</span> Compare Models</a>
+        <a href="/history.html" class="nav-link"><span class="nav-icon">🕒</span> Search History</a>
+        <a href="/about.html" class="nav-link"><span class="nav-icon">ℹ️</span> About Project</a>
+      </nav>
+      <div class="sidebar-footer">
+        Active Embedding Model
+        <strong data-active-model-label>FastText (100d)</strong>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h2 class="page-title">Semantic Similarity Search</h2>
+            <p class="page-subtitle">Search across all 50,000 dataset documents using cosine similarity.</p>
+          </div>
+        </div>
+        <div class="active-model-pill">
+          <span class="dot"></span>
+          <span>Active: <strong data-active-model-label>FastText (100d)</strong></span>
+        </div>
+      </header>
+
+      <section class="card">
+        <form id="search-form" class="form-grid">
+          <div class="field">
+            <label for="query-input">Plain English Query</label>
+            <input
+              id="query-input"
+              class="input input-lg"
+              type="text"
+              placeholder="e.g. biodiversity protection and climate change impact"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="model-select">Embedding Model</label>
+            <select id="model-select" class="select" data-model-select>
+              <option value="fasttext">FastText (100d)</option>
+              <option value="word2vec">Word2Vec (100d)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="topk-select">Max Results</label>
+            <select id="topk-select" class="select">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="20">Top 20</option>
+              <option value="50">Top 50</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary" id="search-btn" style="height:46px;">
+            Search Corpus
+          </button>
+        </form>
+      </section>
+
+      <div id="search-loader" class="loader-wrap hidden">
+        <div class="spinner"></div>
+        <span>Calculating cosine similarity across 50,000 documents...</span>
+      </div>
+
+      <div id="search-error" class="alert alert-danger hidden"></div>
+      <div id="search-warnings" class="alert alert-warning hidden"></div>
+
+      <section id="results-section" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Ranked Search Results</h3>
+            <p class="page-subtitle" id="results-meta"></p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">Download CSV</button>
+            <button type="button" class="btn btn-outline btn-sm" id="reset-search-btn">New Search</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Document ID</th>
+                <th>Document Text</th>
+                <th>Similarity Score</th>
+                <th>Similarity %</th>
+                <th>Model</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let currentSearchResults = [];
+
+    async function runSearch() {
+      const query = document.getElementById("query-input").value.trim();
+      const modelName = document.getElementById("model-select").value;
+      const topK = parseInt(document.getElementById("topk-select").value, 10);
+
+      const errorEl = document.getElementById("search-error");
+      const warnEl = document.getElementById("search-warnings");
+      const loaderEl = document.getElementById("search-loader");
+      const resultsSection = document.getElementById("results-section");
+      const searchBtn = document.getElementById("search-btn");
+
+      errorEl.classList.add("hidden");
+      warnEl.classList.add("hidden");
+
+      if (!query) {
+        errorEl.textContent = "Please enter a non-empty search query.";
+        errorEl.classList.remove("hidden");
+        return;
+      }
+
+      AppState.setSelectedModel(modelName);
+      loaderEl.classList.remove("hidden");
+      searchBtn.disabled = true;
+
+      try {
+        const data = await apiFetch("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, model_name: modelName, top_k: topK }),
+        });
+
+        currentSearchResults = data.results || [];
+        if (data.warnings && data.warnings.length > 0) {
+          warnEl.textContent = data.warnings.join(" | ");
+          warnEl.classList.remove("hidden");
+        }
+
+        document.getElementById("results-meta").textContent =
+          `Searched ${Number(data.total_searched).toLocaleString()} documents • Processed query: "${data.processed_query || "(empty)"}"`;
+
+        const tbody = document.getElementById("results-tbody");
+        tbody.innerHTML = currentSearchResults
+          .map((row) => {
+            const pct = Math.max(0, Math.min(100, row.similarity_percentage));
+            const modelBadge =
+              row.selected_model === "fasttext"
+                ? '<span class="badge badge-primary">FastText</span>'
+                : '<span class="badge badge-purple">Word2Vec</span>';
+            return `
+              <tr>
+                <td><span class="rank-pill ${row.rank === 1 ? "rank-1" : ""}">#${row.rank}</span></td>
+                <td>
+                  <strong>${escapeHtml(row.document_id)}</strong>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(row.category)}</div>
+                </td>
+                <td style="max-width:420px;">
+                  <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(row.title)}</div>
+                  <div style="font-size:13px;color:var(--text-secondary);">${escapeHtml(row.preview_text)}</div>
+                </td>
+                <td><strong>${Number(row.similarity_score).toFixed(4)}</strong></td>
+                <td>
+                  <strong>${pct.toFixed(2)}%</strong>
+                  <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%"></div></div>
+                </td>
+                <td>${modelBadge}</td>
+                <td>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="viewDoc(${row.rank - 1})">View</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="copyDoc(${row.rank - 1})">Copy</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        resultsSection.classList.remove("hidden");
+      } catch (err) {
+        resultsSection.classList.add("hidden");
+        errorEl.textContent = err.message;
+        errorEl.classList.remove("hidden");
+      } finally {
+        loaderEl.classList.add("hidden");
+        searchBtn.disabled = false;
+      }
+    }
+
+    function viewDoc(idx) {
+      const item = currentSearchResults[idx];
+      if (!item) return;
+      openDocumentModal(`${item.document_id} — ${item.title}`, item.document_text);
+    }
+
+    function copyDoc(idx) {
+      const item = currentSearchResults[idx];
+      if (!item) return;
+      copyText(item.document_text);
+    }
+
+    document.getElementById("search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      runSearch();
+    });
+
+    document.getElementById("topk-select").addEventListener("change", () => {
+      if (document.getElementById("query-input").value.trim() && currentSearchResults.length > 0) {
+        runSearch();
+      }
+    });
+
+    document.getElementById("export-csv-btn").addEventListener("click", () => {
+      if (!currentSearchResults.length) return;
+      downloadCsv(
+        "semantic_search_results.csv",
+        ["Rank", "Document ID", "Category", "Title", "Document Text", "Similarity Score", "Similarity %", "Model"],
+        currentSearchResults.map((r) => [
+          r.rank,
+          r.document_id,
+          r.category,
+          r.title,
+          r.document_text,
+          r.similarity_score,
+          r.similarity_percentage,
+          r.selected_model,
+        ])
+      );
+    });
+
+    document.getElementById("reset-search-btn").addEventListener("click", () => {
+      document.getElementById("query-input").value = "";
+      document.getElementById("query-input").focus();
+      document.getElementById("results-section").classList.add("hidden");
+      document.getElementById("search-warnings").classList.add("hidden");
+      document.getElementById("search-error").classList.add("hidden");
+      currentSearchResults = [];
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      const m = params.get("model");
+      const k = params.get("top_k");
+      if (m && (m === "fasttext" || m === "word2vec")) {
+        AppState.setSelectedModel(m);
+        document.getElementById("model-select").value = m;
+      }
+      if (k && ["5", "10", "20", "50"].includes(k)) {
+        document.getElementById("topk-select").value = k;
+      }
+      if (q) {
+        document.getElementById("query-input").value = q;
+        runSearch();
+      }
+    });
+  </script>
+</body>
+</html>
